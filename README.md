@@ -1,6 +1,6 @@
 # フリーセル ソルバー
 
-fc-solve形式の盤面テキストを貼り付けると、js-fc-solve(Freecell Solverのビルド済みWASM版)で解いて、手順を「移動元+移動先」の2文字だけで表す独自表記(例: `83`)で表示するWebページ。
+fc-solve形式の盤面テキストを貼り付けると、js-fc-solve(Freecell Solverのビルド済みWASM版)で解いて、手順を「移動元+移動先」の2文字で表す[Standard FreeCell Notation](http://www.solitairelaboratory.com/solutioncatalog.html)(例: `83`。Andrey Tsouladzeが考案し、FreeCellの解答共有で広く使われている表記法)で表示するWebページ。
 
 **デモ**: https://freecell-solver.vercel.app
 

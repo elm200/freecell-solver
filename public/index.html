@@ -55,6 +55,21 @@
           <ol id="expanded-detail"></ol>
         </details>
       </details>
+
+      <div class="nav">
+        <h3>手順を1手ずつ確認</h3>
+        <p class="hint">
+          展開版の手順(1枚ずつの操作)を1手ずつ前後できます。選んだ手を打つ
+          直前の盤面を、通常のfc-solve形式で表示します。
+        </p>
+        <div class="nav-controls">
+          <button id="nav-prev" type="button">◀ 前の手</button>
+          <select id="nav-select"></select>
+          <button id="nav-next" type="button">次の手 ▶</button>
+        </div>
+        <p id="nav-position" class="hint"></p>
+        <pre id="nav-board" class="board-display"></pre>
+      </div>
     </section>
 
     <section class="panel rules">

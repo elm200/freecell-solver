@@ -16,6 +16,11 @@ const resultDetail = document.getElementById("result-detail");
 const expandedSummary = document.getElementById("expanded-summary");
 const expandedMoves = document.getElementById("expanded-moves");
 const expandedDetail = document.getElementById("expanded-detail");
+const navPrevBtn = document.getElementById("nav-prev");
+const navNextBtn = document.getElementById("nav-next");
+const navSelectEl = document.getElementById("nav-select");
+const navPositionEl = document.getElementById("nav-position");
+const navBoardEl = document.getElementById("nav-board");
 
 const DEFAULT_BOARD = `Foundations: H-0 C-0 D-0 S-0
 Freecells: 4C 2C
@@ -147,6 +152,52 @@ function setStatus(text, isError) {
   statusEl.classList.toggle("error", !!isError);
 }
 
+// Re-renders a raw js-fc-solve state string in the same fc-solve text
+// format used elsewhere on this page (empty freecells as "-", not the
+// library's own padded-with-spaces internal rendering).
+function formatStateForDisplay(stateStr) {
+  const padded = padFreecellsLine(stateStr);
+  const foundLine = (padded.match(/^Foundations:.*$/m) || [""])[0].trim();
+  const fcLine = (padded.match(/^Freecells:([^\n]*)$/m) || ["", ""])[1];
+  const slots = [];
+  for (let i = 0; i < NUM_FREECELLS; i++) {
+    slots.push(fcLine.slice(i * 4, i * 4 + 4).trim() || "-");
+  }
+  const colLines = (padded.match(/^:.*$/gm) || []).map((l) => l.trim());
+  return [foundLine, "Freecells: " + slots.join(" "), ...colLines].join("\n");
+}
+
+let navSeq = [];
+let navNotations = [];
+let navIndex = 0;
+
+function showNavMove(i) {
+  if (navNotations.length === 0) return;
+  navIndex = Math.max(0, Math.min(i, navNotations.length - 1));
+  navSelectEl.value = String(navIndex);
+  navPositionEl.textContent = `${navIndex + 1} / ${navNotations.length} 手目`;
+  navBoardEl.textContent = formatStateForDisplay(navSeq[navIndex * 2].str);
+  navPrevBtn.disabled = navIndex === 0;
+  navNextBtn.disabled = navIndex === navNotations.length - 1;
+}
+
+function setupNavigator(expandedSeq, expandedNotations) {
+  navSeq = expandedSeq;
+  navNotations = expandedNotations;
+  navSelectEl.innerHTML = "";
+  expandedNotations.forEach((notation, i) => {
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = `${i + 1}. ${notation}`;
+    navSelectEl.appendChild(opt);
+  });
+  showNavMove(0);
+}
+
+navPrevBtn.addEventListener("click", () => showNavMove(navIndex - 1));
+navNextBtn.addEventListener("click", () => showNavMove(navIndex + 1));
+navSelectEl.addEventListener("change", () => showNavMove(Number(navSelectEl.value)));
+
 async function solve() {
   const board = boardEl.value.trim();
   if (!board) {
@@ -224,6 +275,8 @@ async function solve() {
       li.textContent = `${expandedNotations[i]} — ${text}`;
       expandedDetail.appendChild(li);
     });
+
+    setupNavigator(expandedSeq, expandedNotations);
 
     resultPanel.hidden = false;
     setStatus("");

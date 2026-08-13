@@ -18,6 +18,15 @@
     <section class="panel">
       <label for="board">盤面(fc-solve 形式)</label>
       <textarea id="board" spellcheck="false" rows="10"></textarea>
+
+      <div class="deal-number">
+        <label for="deal-number">またはMicrosoft FreeCell形式の盤面番号から生成</label>
+        <div class="actions">
+          <input type="number" id="deal-number" min="1" step="1" placeholder="例: 11982" />
+          <button id="generate-deal" type="button">盤面を生成</button>
+        </div>
+      </div>
+
       <div class="actions">
         <button id="solve">解く</button>
         <span id="status" role="status" aria-live="polite"></span>

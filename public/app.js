@@ -7,6 +7,8 @@ requirejs.config({
 const boardEl = document.getElementById("board");
 const solveBtn = document.getElementById("solve");
 const statusEl = document.getElementById("status");
+const dealNumberEl = document.getElementById("deal-number");
+const generateDealBtn = document.getElementById("generate-deal");
 const resultPanel = document.getElementById("result-panel");
 const resultSummary = document.getElementById("result-summary");
 const resultMoves = document.getElementById("result-moves");
@@ -76,15 +78,17 @@ let moduleWrapper = null;
 let initPromise = null;
 
 let expandLib = null;
+let dealLib = null;
 
 function initSolver() {
   if (initPromise) return initPromise;
   initPromise = new Promise((resolve, reject) => {
     requirejs(
-      ["libfreecell-solver.min", "web-fc-solve", "web-fc-solve--expand-moves"],
-      (Module, w, expand) => {
+      ["libfreecell-solver.min", "web-fc-solve", "web-fc-solve--expand-moves", "web-fcs-api-base"],
+      (Module, w, expand, base) => {
         wLib = w;
         expandLib = expand;
+        dealLib = base;
         Module({ onRuntimeInitialized: () => {} })
           .then((mod) => {
             moduleWrapper = w.FC_Solve_init_wrappers_with_module(mod);
@@ -96,6 +100,16 @@ function initSolver() {
     );
   });
   return initPromise;
+}
+
+// Generates the same deal as classic Microsoft FreeCell (and every
+// deal-number-compatible FreeCell implementation) for a given game number,
+// using js-fc-solve's own deal-number generator (the same one behind its
+// "Deal Finder" tool) rather than reimplementing the shuffle.
+async function boardFromDealNumber(seed) {
+  await initSolver();
+  const tableau = dealLib.deal_ms_fc_board(moduleWrapper, seed);
+  return `Foundations: H-0 C-0 D-0 S-0\nFreecells: - - - -\n${tableau}`;
 }
 
 const NUM_STACKS = 8;
@@ -149,19 +163,28 @@ async function solve() {
     await initSolver();
     setStatus("解いています...");
 
+    // js-fc-solve's own iteration cap (131072, matching upstream's demo) is
+    // reported only via this status callback, not via the return code. If we
+    // ignore it and keep resuming past it (e.g. on a very hard or unsolvable
+    // deal), the search can grow until the WASM heap runs out of memory and
+    // aborts the whole module for the rest of the page's lifetime.
+    let exceededIters = false;
     const instance = new wLib.FC_Solve({
       cmd_line_preset: "video-editing",
       module_wrapper: moduleWrapper,
-      set_status_callback: () => {},
+      set_status_callback: (statusClass) => {
+        if (statusClass === "exceeded") exceededIters = true;
+      },
     });
 
     let code = instance.do_solve(board);
-    let guard = 0;
-    while (code === wLib.FCS_STATE_SUSPEND_PROCESS) {
+    while (code === wLib.FCS_STATE_SUSPEND_PROCESS && !exceededIters) {
       code = instance.resume_solution();
-      if (++guard > 100000) {
-        throw new Error("反復回数の上限を超えました");
-      }
+    }
+
+    if (exceededIters && code === wLib.FCS_STATE_SUSPEND_PROCESS) {
+      setStatus("反復回数の上限に達しました(解なし、または非常に難しい盤面の可能性があります)", true);
+      return;
     }
 
     if (code !== wLib.FCS_STATE_WAS_SOLVED) {
@@ -213,3 +236,23 @@ async function solve() {
 }
 
 solveBtn.addEventListener("click", solve);
+
+generateDealBtn.addEventListener("click", async () => {
+  const seed = Number(dealNumberEl.value);
+  if (!Number.isInteger(seed) || seed < 1) {
+    setStatus("盤面番号は1以上の整数で入力してください", true);
+    return;
+  }
+
+  generateDealBtn.disabled = true;
+  setStatus("盤面を生成中...");
+  try {
+    boardEl.value = await boardFromDealNumber(seed);
+    setStatus(`盤面番号 ${seed} を生成しました`);
+  } catch (e) {
+    console.error(e);
+    setStatus(e.message || "盤面の生成に失敗しました", true);
+  } finally {
+    generateDealBtn.disabled = false;
+  }
+});

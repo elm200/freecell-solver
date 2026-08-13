@@ -80,6 +80,39 @@ textarea {
   margin-top: 0.75rem;
 }
 
+.deal-number {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border);
+}
+
+.deal-number label {
+  font-weight: 400;
+  font-size: 0.9rem;
+  color: color-mix(in srgb, var(--fg) 75%, transparent);
+}
+
+.deal-number .actions {
+  margin-top: 0.5rem;
+}
+
+#deal-number {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  width: 9rem;
+}
+
+#generate-deal {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
 button {
   font-size: 1rem;
   padding: 0.5rem 1.25rem;

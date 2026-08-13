@@ -11,6 +11,9 @@ const resultPanel = document.getElementById("result-panel");
 const resultSummary = document.getElementById("result-summary");
 const resultMoves = document.getElementById("result-moves");
 const resultDetail = document.getElementById("result-detail");
+const expandedSummary = document.getElementById("expanded-summary");
+const expandedMoves = document.getElementById("expanded-moves");
+const expandedDetail = document.getElementById("expanded-detail");
 
 const DEFAULT_BOARD = `Foundations: H-0 C-0 D-0 S-0
 Freecells: 4C 2C
@@ -72,13 +75,16 @@ let wLib = null;
 let moduleWrapper = null;
 let initPromise = null;
 
+let expandLib = null;
+
 function initSolver() {
   if (initPromise) return initPromise;
   initPromise = new Promise((resolve, reject) => {
     requirejs(
-      ["libfreecell-solver.min", "web-fc-solve"],
-      (Module, w) => {
+      ["libfreecell-solver.min", "web-fc-solve", "web-fc-solve--expand-moves"],
+      (Module, w, expand) => {
         wLib = w;
+        expandLib = expand;
         Module({ onRuntimeInitialized: () => {} })
           .then((mod) => {
             moduleWrapper = w.FC_Solve_init_wrappers_with_module(mod);
@@ -90,6 +96,36 @@ function initSolver() {
     );
   });
   return initPromise;
+}
+
+const NUM_STACKS = 8;
+const NUM_FREECELLS = 4;
+
+// js-fc-solve's own state-string serializer omits trailing empty freecells
+// (e.g. "Freecells:  4C  2C\n" when only 2 of 4 are occupied), but
+// fc_solve_expand_move() requires every freecell slot to be exactly 4
+// characters wide. Right-pad the Freecells line before handing it over.
+function padFreecellsLine(stateStr) {
+  return stateStr.replace(/(\nFreecells:)([^\n]*)(\n)/, (full, pre, rest, post) => {
+    const need = NUM_FREECELLS * 4;
+    if (rest.length >= need) return full;
+    return pre + rest + " ".repeat(need - rest.length) + post;
+  });
+}
+
+// Expands the compact "83"-style solution (which may include multi-card
+// supermoves) into the elementary single-card moves a player would
+// actually drag, using freecells / empty columns as scratch space.
+function expandSolution(seq) {
+  const out = [seq[0]];
+  for (let i = 1; i < seq.length - 1; i += 2) {
+    const prevStr = padFreecellsLine(seq[i - 1].str);
+    const nextStr = padFreecellsLine(seq[i + 1].str);
+    const expanded = expandLib.fc_solve_expand_move(NUM_STACKS, NUM_FREECELLS, prevStr, seq[i], nextStr);
+    out.push(...expanded);
+    out.push(seq[i + 1]);
+  }
+  return out;
 }
 
 function setStatus(text, isError) {
@@ -139,6 +175,7 @@ async function solve() {
         is_unicode_cards_chars: false,
       }),
     });
+
     const seq = instance.get_pre_expand_states_and_moves_seq();
     const moveTexts = seq.filter((x) => x.type === "m").map((x) => x.str);
     const notations = moveTexts.map(toNotation);
@@ -150,6 +187,19 @@ async function solve() {
       const li = document.createElement("li");
       li.textContent = `${notations[i]} — ${text}`;
       resultDetail.appendChild(li);
+    });
+
+    const expandedSeq = expandSolution(seq);
+    const expandedTexts = expandedSeq.filter((x) => x.type === "m").map((x) => x.str);
+    const expandedNotations = expandedTexts.map(toNotation);
+
+    expandedSummary.textContent = `展開すると ${expandedNotations.length} 回の操作になります。`;
+    expandedMoves.textContent = expandedNotations.join(" ");
+    expandedDetail.innerHTML = "";
+    expandedTexts.forEach((text, i) => {
+      const li = document.createElement("li");
+      li.textContent = `${expandedNotations[i]} — ${text}`;
+      expandedDetail.appendChild(li);
     });
 
     resultPanel.hidden = false;

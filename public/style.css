@@ -104,6 +104,11 @@ button:disabled {
   color: #d64545;
 }
 
+.hint {
+  font-size: 0.85rem;
+  color: color-mix(in srgb, var(--fg) 65%, transparent);
+}
+
 .moves {
   font-family: var(--mono);
   font-size: 1.1rem;
